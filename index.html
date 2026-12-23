@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TINSU Dish and Server</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--navy:#10243a;--green:#0f766e;--gold:#d6a84f;--bg:#f3f7f7;--ink:#172033;--muted:#64748b;--line:#dbe4e7}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px system-ui,Arial,sans-serif}
+header{background:linear-gradient(120deg,var(--navy),#115e59);color:white;padding:22px 16px}
+.wrap{max-width:1050px;margin:auto;padding:0 14px}h1{margin:0;font-size:25px}header p{margin:5px 0 0;color:#d9e8e8}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}
+button,.btn{border:0;border-radius:10px;padding:10px 14px;background:var(--green);color:white;font-weight:650;cursor:pointer}
+button.secondary{background:#e6eeee;color:var(--navy)}button.gold{background:var(--gold);color:#172033}
+section.panel,.card{background:white;border:1px solid var(--line);border-radius:14px;padding:16px;margin:12px 0;box-shadow:0 3px 14px #10243a0a}
+h2{font-size:20px;margin:0 0 12px}h3{font-size:16px;margin:0 0 8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+input,select,textarea{width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:9px;background:white;font:inherit;margin:5px 0 12px}
+label{font-weight:650;font-size:13px;color:#334155}textarea{min-height:76px}
+.muted,.hint{color:var(--muted);font-size:13px}.price{font-weight:750;color:var(--green);font-size:18px}
+.hidden{display:none!important}.row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.pill{display:inline-block;background:#e7f4f2;color:#115e59;padding:4px 9px;border-radius:99px;font-size:12px}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:9px;border-bottom:1px solid var(--line);vertical-align:top}th{color:#475569}
+.tablewrap{overflow-x:auto}.danger{background:#b42318}.notice{padding:11px;border-radius:9px;background:#fff7e6;color:#805500;margin:10px 0}
+footer{text-align:center;padding:22px;color:var(--muted)}
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1>TINSU Dish and Server</h1><p>INSTALLATION · SALES · SERVICE</p></div></header>
+<main class="wrap">
+<nav>
+<button class="secondary" onclick="showTab('shop')">Shop / መደብር</button>
+<button class="secondary" onclick="showTab('order')">Place order / ትዕዛዝ</button>
+<button class="secondary" onclick="showTab('admin')">Admin / አስተዳዳሪ</button>
+</nav>
+<div id="setup" class="notice">Setup required: add your Supabase Project URL and Publishable key in the code where indicated. Never put a secret or service_role key here.</div>
+
+<section id="shop" class="panel">
+<div class="row"><h2>Products / ዕቃዎች</h2><button class="secondary" onclick="loadProducts()">Refresh</button></div>
+<div id="products" class="grid"><p class="muted">Connect Supabase to load products.</p></div>
+</section>
+
+<section id="order" class="panel hidden">
+<h2>Place an order / ትዕዛዝ ይላኩ</h2>
+<form id="orderForm">
+<div class="grid">
+<div><label>Full name / ሙሉ ስም</label><input name="customer_name" required maxlength="100"></div>
+<div><label>Phone / ስልክ</label><input name="customer_phone" required maxlength="30"></div>
+</div>
+<label>Service address / አድራሻ</label><input name="customer_address" required maxlength="250">
+<label>Service type / የአገልግሎት አይነት</label>
+<select name="service_type" required><option value="Dish installation">Dish installation / ዲሽ ተከላ</option><option value="Dish repair">Dish repair / ዲሽ ጥገና</option><option value="Server service">Server service / ሰርቨር አገልግሎት</option><option value="Equipment only">Equipment only / ዕቃ ብቻ</option></select>
+<label>Payment / ክፍያ</label>
+<select name="payment_method"><option>Cash on delivery</option><option>Telebirr (confirm manually)</option></select>
+<label>Items or details / ዕቃዎች ወይም ተጨማሪ መረጃ</label><textarea name="details" maxlength="1000" placeholder="Write what you need..."></textarea>
+<button type="submit">Submit order / ትዕዛዝ ላክ</button>
+<p id="orderMessage" class="hint"></p>
+</form>
+</section>
+
+<section id="admin" class="panel hidden">
+<h2>Admin Dashboard</h2>
+<div id="loginBox">
+<p class="muted">Sign in with the admin email and password created in Supabase Authentication.</p>
+<label>Admin email</label><input id="adminEmail" type="email" autocomplete="username">
+<label>Password</label><input id="adminPassword" type="password" autocomplete="current-password">
+<button onclick="adminLogin()">Sign in</button>
+<p id="loginMessage" class="hint"></p>
+</div>
+<div id="adminArea" class="hidden">
+<div class="row"><p class="pill">Admin session active</p><button class="secondary" onclick="adminLogout()">Sign out</button></div>
+<div class="notice">Only authorized admin accounts should use this area. Customer order details are private.</div>
+<h3>Orders / ትዕዛዞች</h3>
+<div class="row"><button class="secondary" onclick="loadOrders()">Refresh orders</button><span id="orderCount" class="muted"></span></div>
+<div id="ordersTable" class="tablewrap"></div>
+<hr style="border:0;border-top:1px solid var(--line);margin:20px 0">
+<h3>Products, prices and stock / ዕቃ፣ ዋጋና ብዛት</h3>
+<div class="grid">
+<div><label>Product name</label><input id="pName" placeholder="Product name"></div>
+<div><label>Amharic name</label><input id="pNameAm" placeholder="የዕቃው ስም"></div>
+<div><label>Category</label><input id="pCategory" placeholder="dish / receiver / accessory / server"></div>
+<div><label>Price</label><input id="pPrice" type="number" min="0" step="0.01" value="0"></div>
+<div><label>Stock</label><input id="pStock" type="number" min="0" step="1" value="0"></div>
+</div>
+<label>Description</label><input id="pDescription" placeholder="Optional description">
+<button onclick="addProduct()">Add product</button>
+<div id="adminProducts" class="tablewrap" style="margin-top:12px"></div>
+</div>
+</section>
+</main>
+<footer>Contact: 0986977503 · 0941366153</footer>
+
+<script>
+/* Paste your existing Supabase Project URL and Publishable key below.
+   Do not use a secret key or service_role key in a public website. */
+const SUPABASE_URL = "https://npibsydqaywzfduonrey.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_A8w2Ct4zp5YM4FVz4veloQ_94EadUqM";
+let db = null, cart = [];
+
+function connected(){
+ return SUPABASE_URL.startsWith("https://") && !SUPABASE_URL.includes("PASTE_") &&
+ SUPABASE_PUBLISHABLE_KEY.length > 20 && !SUPABASE_PUBLISHABLE_KEY.includes("PASTE_");
+}
+if(connected()){
+ db = window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+ document.getElementById("setup").classList.add("hidden");
+}
+function showTab(id){
+ ["shop","order","admin"].forEach(x=>document.getElementById(x).classList.toggle("hidden",x!==id));
+ if(id==="admin" && db) checkSession();
+}
+function safe(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+async function loadProducts(){
+ const root=document.getElementById("products");
+ if(!db){root.innerHTML='<p class="muted">Supabase is not configured yet.</p>';return;}
+ const {data,error}=await db.from("products").select("id,name,name_am,category,description,price,stock").eq("is_active",true).order("id");
+ if(error){root.textContent="Could not load products: "+error.message;return;}
+ root.innerHTML=data.length?data.map(p=>`<article class="card"><h3>${safe(p.name)}</h3><p class="muted">${safe(p.name_am||"")} · ${safe(p.category)}</p><p>${safe(p.description||"")}</p><div class="price">${Number(p.price||0).toFixed(2)}</div><p class="muted">Available stock: ${Number(p.stock||0)}</p><button onclick="addToCart(${Number(p.id)},'${safe(p.name).replace(/'/g,"&#39;")}')">Add to order</button></article>`).join(""):'<p>No active products yet.</p>';
+}
+function addToCart(id,name){cart.push({id,name});document.querySelector('#orderForm textarea[name="details"]').value=cart.map(x=>x.name).join(", ");showTab("order");}
+document.getElementById("orderForm").addEventListener("submit",async e=>{
+ e.preventDefault();const msg=document.getElementById("orderMessage");
+ if(!db){msg.textContent="Supabase is not configured.";return;}
+ const f=new FormData(e.target), code="TINSU-"+Math.floor(100000+Math.random()*900000);
+ const row={order_code:code,customer_name:f.get("customer_name").trim(),customer_phone:f.get("customer_phone").trim(),customer_address:f.get("customer_address").trim(),service_type:f.get("service_type"),payment_method:f.get("payment_method"),items:cart,details:f.get("details").trim(),status:"Pending"};
+ const {error}=await db.from("orders").insert(row);
+ if(error){msg.textContent="Order could not be sent: "+error.message;return;}
+ msg.textContent="Order submitted. Your order code is "+code+". Please call 0986977503 or 0941366153 if you need help.";
+ e.target.reset();cart=[];
+});
+async function adminLogin(){
+ const m=document.getElementById("loginMessage");
+ if(!db){m.textContent="Supabase is not configured.";return;}
+ const email=document.getElementById("adminEmail").value,password=document.getElementById("adminPassword").value;
+ const {error}=await db.auth.signInWithPassword({email,password});
+ if(error){m.textContent="Sign-in failed: "+error.message;return;}
+ await checkSession();
+}
+async function checkSession(){
+ if(!db)return;
+ const {data:{session}}=await db.auth.getSession();
+ document.getElementById("loginBox").classList.toggle("hidden",!!session);
+ document.getElementById("adminArea").classList.toggle("hidden",!session);
+ if(session){await loadOrders();await loadAdminProducts();}
+}
+async function adminLogout(){await db.auth.signOut();checkSession();}
+async function loadOrders(){
+ const root=document.getElementById("ordersTable");
+ const {data,error}=await db.from("orders").select("*").order("created_at",{ascending:false}).limit(200);
+ if(error){root.textContent="Could not load orders: "+error.message;return;}
+ document.getElementById("orderCount").textContent=data.length+" recent orders";
+ root.innerHTML='<table><thead><tr><th>Order</th><th>Customer</th><th>Request</th><th>Status</th><th>Save</th></tr></thead><tbody>'+
+ data.map(o=>`<tr><td><b>${safe(o.order_code)}</b><br><small>${safe(new Date(o.created_at).toLocaleString())}</small></td><td>${safe(o.customer_name)}<br>${safe(o.customer_phone)}<br>${safe(o.customer_address)}</td><td>${safe(o.service_type)}<br>${safe(o.payment_method)}<br>${safe(o.details||"")}</td><td><select id="status-${o.id}">${["Pending","Accepted","In progress","Completed","Cancelled"].map(s=>`<option ${o.status===s?"selected":""}>${s}</option>`).join("")}</select></td><td><button onclick="saveStatus(${o.id})">Save</button></td></tr>`).join("")+'</tbody></table>';
+}
+async function saveStatus(id){
+ const status=document.getElementById("status-"+id).value;
+ const {error}=await db.from("orders").update({status}).eq("id",id);
+ if(error)alert("Could not update status: "+error.message);else loadOrders();
+}
+async function loadAdminProducts(){
+ const root=document.getElementById("adminProducts");
+ const {data,error}=await db.from("products").select("*").order("id");
+ if(error){root.textContent="Could not load products: "+error.message;return;}
+ root.innerHTML='<table><thead><tr><th>Product</th><th>Price</th><th>Stock</th><th>Active</th><th>Save</th></tr></thead><tbody>'+
+ data.map(p=>`<tr><td>${safe(p.name)}<br><small>${safe(p.category)}</small></td><td><input id="price-${p.id}" type="number" min="0" step="0.01" value="${Number(p.price||0)}"></td><td><input id="stock-${p.id}" type="number" min="0" step="1" value="${Number(p.stock||0)}"></td><td><input id="active-${p.id}" type="checkbox" ${p.is_active?"checked":""}></td><td><button onclick="saveProduct(${p.id})">Save</button></td></tr>`).join("")+'</tbody></table>';
+}
+async function addProduct(){
+ const name=document.getElementById("pName").value.trim(),category=document.getElementById("pCategory").value.trim();
+ if(!name||!category){alert("Enter product name and category.");return;}
+ const row={name,name_am:document.getElementById("pNameAm").value.trim(),category,price:Number(document.getElementById("pPrice").value||0),stock:Number(document.getElementById("pStock").value||0),description:document.getElementById("pDescription").value.trim(),is_active:true};
+ const {error}=await db.from("products").insert(row);
+ if(error){alert("Could not add product: "+error.message);return;}
+ ["pName","pNameAm","pCategory","pDescription"].forEach(id=>document.getElementById(id).value="");
+ document.getElementById("pPrice").value="0";document.getElementById("pStock").value="0";
+ await loadAdminProducts();await loadProducts();
+}
+async function saveProduct(id){
+ const row={price:Number(document.getElementById("price-"+id).value),stock:Number(document.getElementById("stock-"+id).value),is_active:document.getElementById("active-"+id).checked};
+ const {error}=await db.from("products").update(row).eq("id",id);
+ if(error){alert("Could not save product: "+error.message);return;}
+ await loadAdminProducts();await loadProducts();
+}
+loadProducts();
+</script>
+</body>
+</html>
