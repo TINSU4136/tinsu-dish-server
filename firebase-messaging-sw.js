@@ -3,7 +3,7 @@ importScripts('https://www.gstatic.com/firebasejs/10.13.2/firebase-messaging-com
 
 firebase.initializeApp({
   apiKey: "AIzaSyCikSqNK6WbATyR4IVaF08prGNhDGSW_9gl",
-  authDomain: "tinsu-dish-and-Server",
+  authDomain: "tinsu-dish-and-server.firebaseapp.com",
   projectId: "tinsu-dish-and-Server",
   messagingSenderId: "820987914964",
   appId: "1:820987914964:web:f32b01f17adf9ee7b9e941"
